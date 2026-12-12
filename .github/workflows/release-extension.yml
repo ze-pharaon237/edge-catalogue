@@ -1,5 +1,5 @@
 # Workflow partagé, appelé par le repo de chaque extension.
-# Publie une release quand la version du manifest n'a pas encore de release :
+# Publie une release quand la version du manifest dépasse la dernière release :
 # build (optionnel) → CRX signé → release GitHub vX.Y.Z → notification du catalogue.
 name: Release d'une extension
 
@@ -16,6 +16,10 @@ on:
         default: ""
       exclude:
         description: Motifs exclus du CRX, un par ligne, relatifs à directory
+        type: string
+        default: ""
+      node-version:
+        description: Version de Node à installer avant le build (optionnelle, ex. "23")
         type: string
         default: ""
     secrets:
@@ -39,6 +43,12 @@ jobs:
           repository: ${{ env.CATALOGUE_REPO }}
           path: .edge-catalogue
           sparse-checkout: tools
+
+      - name: Installer Node
+        if: inputs.node-version != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
 
       - name: Build
         if: inputs.build != ''

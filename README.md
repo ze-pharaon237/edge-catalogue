@@ -32,6 +32,7 @@ Dans le repo de l'extension :
        uses: <owner>/edge-catalogue/.github/workflows/release-extension.yml@main
        with:
          directory: .        # dossier contenant manifest.json après le build
+         node-version: ""    # ex. "23" pour installer Node avant le build
          build: ""           # ex. "npm ci && npm run build"
          exclude: |          # motifs exclus du CRX
            README.md
