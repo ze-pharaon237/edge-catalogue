@@ -11,9 +11,36 @@ Le site contient :
 
 Dans le repo de l'extension :
 1. Ajouter le topic **`edge-extension`**.
-2. Publier une **release** avec le `.crx` signé en asset.
-3. Mettre dans `manifest.json` :
+2. Mettre dans `manifest.json` :
    `"update_url": "https://<owner>.github.io/edge-catalogue/update.xml"`
+3. Créer une clé, la sauvegarder hors de GitHub, et l'envoyer en secret :
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ~/.keys/edge/<nom>.pem
+   gh secret set CRX_PRIVATE_KEY -R <owner>/<repo> < ~/.keys/edge/<nom>.pem
+   ```
+4. Ajouter `.github/workflows/release.yml` :
+   ```yaml
+   name: Release
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+   permissions:
+     contents: write
+   jobs:
+     release:
+       uses: <owner>/edge-catalogue/.github/workflows/release-extension.yml@main
+       with:
+         directory: .        # dossier contenant manifest.json après le build
+         build: ""           # ex. "npm ci && npm run build"
+         exclude: |          # motifs exclus du CRX
+           README.md
+       secrets:
+         CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+         CATALOGUE_TOKEN: ${{ secrets.CATALOGUE_TOKEN }}
+   ```
+
+Publier = augmenter `version` dans `manifest.json` et pousser sur `main`. Le workflow partagé ([release-extension.yml](.github/workflows/release-extension.yml)) fait le build, signe le CRX ([tools/pack_crx.py](tools/pack_crx.py)), crée la release `vX.Y.Z` puis prévient le catalogue. Si la version a déjà une release, il ne fait rien.
 
 Le catalogue lit l'ID, le nom, la description, la version et l'icône directement dans le CRX.
 

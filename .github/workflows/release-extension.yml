@@ -1,0 +1,99 @@
+# Workflow partagé, appelé par le repo de chaque extension.
+# Publie une release quand la version du manifest n'a pas encore de release :
+# build (optionnel) → CRX signé → release GitHub vX.Y.Z → notification du catalogue.
+name: Release d'une extension
+
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: Dossier qui contient manifest.json (après le build)
+        type: string
+        default: .
+      build:
+        description: Commande de build, lancée avant l'empaquetage (optionnelle)
+        type: string
+        default: ""
+      exclude:
+        description: Motifs exclus du CRX, un par ligne, relatifs à directory
+        type: string
+        default: ""
+    secrets:
+      CRX_PRIVATE_KEY:
+        required: true
+      CATALOGUE_TOKEN:
+        required: false
+
+env:
+  CATALOGUE_REPO: ze-pharaon237/edge-catalogue
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Récupérer les outils du catalogue
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.CATALOGUE_REPO }}
+          path: .edge-catalogue
+          sparse-checkout: tools
+
+      - name: Build
+        if: inputs.build != ''
+        run: ${{ inputs.build }}
+
+      - name: Lire la version
+        id: version
+        env:
+          DIR: ${{ inputs.directory }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1] + '/manifest.json'))['version'])" "$DIR")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::v$version est déjà publiée : rien à faire. Augmenter la version du manifest pour publier."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Empaqueter et signer le CRX
+        id: crx
+        if: steps.version.outputs.exists != 'true'
+        env:
+          DIR: ${{ inputs.directory }}
+          EXCLUDE: ${{ inputs.exclude }}
+          KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          key="$RUNNER_TEMP/key.pem"
+          crx="$RUNNER_TEMP/${GITHUB_REPOSITORY#*/}-$TAG.crx"
+          printf '%s\n' "$KEY" > "$key"
+          id=$(python3 .edge-catalogue/tools/pack_crx.py "$DIR" "$key" "$crx" --exclude "$EXCLUDE")
+          rm "$key"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "path=$crx" >> "$GITHUB_OUTPUT"
+
+      - name: Publier la release
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+          CRX: ${{ steps.crx.outputs.path }}
+          EXT_ID: ${{ steps.crx.outputs.id }}
+        run: |
+          gh release create "$TAG" "$CRX" --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "ID de l'extension : \`$EXT_ID\`" --generate-notes
+
+      - name: Prévenir le catalogue
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CATALOGUE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Pas de CATALOGUE_TOKEN : le catalogue se mettra à jour à son prochain passage (toutes les 6 h)."
+            exit 0
+          fi
+          gh api "repos/$CATALOGUE_REPO/dispatches" -f event_type=extension-released
