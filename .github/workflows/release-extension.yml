@@ -53,14 +53,18 @@ jobs:
         run: |
           version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1] + '/manifest.json'))['version'])" "$DIR")
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "::notice::v$version est déjà publiée : rien à faire. Augmenter la version du manifest pour publier."
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+          # Plus haute version déjà publiée (tags vX.Y.Z), comparaison numérique.
+          latest=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -n 's/^v//p' | sort -V | tail -1)
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)" = "$latest" ]; then
+            echo "::notice::Version du manifest ($version) ≤ dernière release ($latest) : rien à faire."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nouvelle version : $version (dernière release : ${latest:-aucune})"
           fi
 
       - name: Empaqueter et signer le CRX
         id: crx
-        if: steps.version.outputs.exists != 'true'
+        if: steps.version.outputs.skip != 'true'
         env:
           DIR: ${{ inputs.directory }}
           EXCLUDE: ${{ inputs.exclude }}
@@ -76,7 +80,7 @@ jobs:
           echo "path=$crx" >> "$GITHUB_OUTPUT"
 
       - name: Publier la release
-        if: steps.version.outputs.exists != 'true'
+        if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -88,7 +92,7 @@ jobs:
             --notes "ID de l'extension : \`$EXT_ID\`" --generate-notes
 
       - name: Prévenir le catalogue
-        if: steps.version.outputs.exists != 'true'
+        if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.CATALOGUE_TOKEN }}
         run: |

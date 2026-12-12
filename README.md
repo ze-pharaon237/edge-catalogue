@@ -40,7 +40,7 @@ Dans le repo de l'extension :
          CATALOGUE_TOKEN: ${{ secrets.CATALOGUE_TOKEN }}
    ```
 
-Publier = augmenter `version` dans `manifest.json` et pousser sur `main`. Le workflow partagé ([release-extension.yml](.github/workflows/release-extension.yml)) fait le build, signe le CRX ([tools/pack_crx.py](tools/pack_crx.py)), crée la release `vX.Y.Z` puis prévient le catalogue. Si la version a déjà une release, il ne fait rien.
+Publier = augmenter `version` dans `manifest.json` et pousser sur `main`. Le workflow partagé ([release-extension.yml](.github/workflows/release-extension.yml)) fait le build, signe le CRX ([tools/pack_crx.py](tools/pack_crx.py)), crée la release `vX.Y.Z` puis prévient le catalogue. Si la version du manifest n'est pas supérieure à la dernière release, il ne fait rien.
 
 Le catalogue lit l'ID, le nom, la description, la version et l'icône directement dans le CRX.
 
