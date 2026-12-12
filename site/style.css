@@ -1,0 +1,108 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1c1f24;
+  --muted: #6a717d;
+  --border: #e2e5ea;
+  --accent: #0c6cd4;
+  --accent-text: #ffffff;
+  --code: #eef0f3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b;
+    --card: #1e2126;
+    --text: #e8eaee;
+    --muted: #9aa1ad;
+    --border: #2e333a;
+    --accent: #4c9bf0;
+    --accent-text: #0b1420;
+    --code: #262a30;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
+
+h1 { margin: 0 0 4px; font-size: 28px; }
+h2 { margin: 0; font-size: 17px; }
+h3 { margin: 24px 0 4px; font-size: 15px; }
+a { color: var(--accent); }
+code { font-size: 12px; }
+
+.lead { margin: 0 0 28px; color: var(--muted); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.card header { display: flex; gap: 12px; align-items: center; }
+.icon { width: 48px; height: 48px; border-radius: 8px; flex: none; }
+.placeholder { background: var(--code); }
+.meta { margin: 2px 0 0; color: var(--muted); font-size: 13px; word-break: break-all; }
+.desc { margin: 0; flex: 1; }
+
+.actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.install {
+  padding: 7px 14px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 6px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.date { color: var(--muted); font-size: 13px; }
+.notes { font-size: 13px; }
+
+details { font-size: 14px; }
+summary { cursor: pointer; color: var(--muted); }
+details ul { margin: 8px 0 0; padding: 0; list-style: none; }
+details li { display: flex; gap: 12px; padding: 4px 0; border-top: 1px solid var(--border); }
+details li span { color: var(--muted); font-size: 13px; }
+
+.empty { color: var(--muted); }
+
+.setup { margin-top: 48px; }
+.setup p { margin: 0 0 8px; color: var(--muted); }
+.code { position: relative; }
+.code pre {
+  margin: 0;
+  padding: 14px;
+  background: var(--code);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 12.5px;
+}
+.code button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
