@@ -106,3 +106,26 @@ details li span { color: var(--muted); font-size: 13px; }
   color: var(--text);
   cursor: pointer;
 }
+
+.accordion {
+  margin: 8px 0 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.accordion > summary {
+  padding: 10px 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+.accordion-body { padding: 0 14px 14px; border-top: 1px solid var(--border); }
+.accordion-body h4 { margin: 18px 0 6px; font-size: 14px; }
+.accordion-body .code { margin-top: 0; }
+.setup p.warn {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #d08a12;
+  background: var(--code);
+  border-radius: 4px;
+  color: var(--text);
+}

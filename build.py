@@ -4,7 +4,10 @@
 1. Liste les repos publics de OWNER qui portent le topic TOPIC.
 2. Pour chacun, prend les MAX_VERSIONS dernières releases ayant un asset .crx.
 3. Lit l'ID, le nom, la version et l'icône directement dans le CRX.
-4. Génère index.html, update.xml et copie les CRX.
+4. Copie site/, remplit site/index.html avec les données (titre, extensions),
+   écrit update.xml et copie les CRX.
+
+La page elle-même (HTML, CSS, JS) se modifie dans site/, pas ici.
 
 Aucune dépendance : bibliothèque standard Python uniquement.
 """
@@ -227,90 +230,29 @@ def write_update_xml(extensions):
     )
 
 
-def edge_policy(cfg, extensions):
-    settings = {"*": {"install_sources": [f"{cfg['SITE_URL']}/*"]}}
-    for e in extensions:
-        settings[e["id"]] = {"installation_mode": "allowed"}
-    value = json.dumps(settings, separators=(",", ":"))
-    return (
-        '$k = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge"\n'
-        "if (!(Test-Path $k)) { New-Item -Path $k -Force | Out-Null }\n"
-        f"New-ItemProperty -Path $k -Name ExtensionSettings -PropertyType String -Value '{value}' -Force | Out-Null"
-    )
-
-
-def card(e):
-    esc = html.escape
-    latest, older = e["versions"][0], e["versions"][1:]
-    icon = (f'<img class="icon" src="{esc(e["icon"])}" alt="">' if e["icon"]
-            else '<div class="icon placeholder"></div>')
-    older_html = ""
-    if older:
-        rows = "".join(
-            f'<li><a href="{esc(v["url"])}">v{esc(v["version"])}</a>'
-            f'<span>{esc(v["date"])}</span><a class="notes" href="{esc(v["notes"])}">notes</a></li>'
-            for v in older
-        )
-        older_html = f'<details><summary>Versions précédentes ({len(older)})</summary><ul>{rows}</ul></details>'
-    return f"""
-    <article class="card">
-      <header>
-        {icon}
-        <div>
-          <h2>{esc(e["name"])}</h2>
-          <p class="meta"><a href="{esc(e["repo"]["html_url"])}">{esc(e["repo"]["name"])}</a> · <code>{e["id"]}</code></p>
-        </div>
-      </header>
-      <p class="desc">{esc(e["description"])}</p>
-      <div class="actions">
-        <a class="install" href="{esc(latest["url"])}">Installer v{esc(latest["version"])}</a>
-        <span class="date">{esc(latest["date"])}</span>
-        <a class="notes" href="{esc(latest["notes"])}">notes de version</a>
-      </div>
-      {older_html}
-    </article>"""
-
-
 def write_index(cfg, extensions):
-    esc = html.escape
-    cards = "".join(card(e) for e in extensions) or '<p class="empty">Aucune extension publiée pour le moment.</p>'
-    update_url = f'"update_url": "{cfg["SITE_URL"]}/update.xml"'
-    page = f"""<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{esc(cfg["TITLE"])}</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main>
-    <h1>{esc(cfg["TITLE"])}</h1>
-    <p class="lead">Cliquer sur « Installer » depuis cette page. Une ancienne version sera remise à jour automatiquement par Edge vers la dernière.</p>
-    <section class="grid">{cards}
-    </section>
-
-    <section class="setup">
-      <h2>Configuration</h2>
-      <h3>Stratégie Edge (PowerShell administrateur)</h3>
-      <p>À relancer quand une nouvelle extension apparaît dans le catalogue.</p>
-      <div class="code"><button type="button" data-copy>Copier</button><pre>{esc(edge_policy(cfg, extensions))}</pre></div>
-      <h3>Dans le <code>manifest.json</code> de chaque extension</h3>
-      <div class="code"><button type="button" data-copy>Copier</button><pre>{esc(update_url)}</pre></div>
-    </section>
-  </main>
-  <script>
-    for (const btn of document.querySelectorAll("[data-copy]")) {{
-      btn.onclick = async () => {{
-        await navigator.clipboard.writeText(btn.nextElementSibling.textContent);
-        btn.textContent = "Copié";
-        setTimeout(() => (btn.textContent = "Copier"), 1500);
-      }};
-    }}
-  </script>
-</body>
-</html>
-"""
+    """Remplit site/index.html : le titre et les données lues par catalogue.js."""
+    data = {
+        "siteUrl": cfg["SITE_URL"],
+        "extensions": [
+            {
+                "id": e["id"],
+                "name": e["name"],
+                "description": e["description"],
+                "icon": e["icon"],
+                "repo": {"name": e["repo"]["name"], "url": e["repo"]["html_url"]},
+                "versions": e["versions"],
+            }
+            for e in extensions
+        ],
+    }
+    # « </ » échappé : le JSON ne peut pas fermer la balise <script> qui le contient
+    payload = json.dumps(data, ensure_ascii=False, indent=2).replace("</", "<\\/")
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    for placeholder in ("__TITLE__", "__CATALOGUE__"):
+        if placeholder not in page:
+            sys.exit(f"site/index.html : {placeholder} introuvable")
+    page = page.replace("__TITLE__", html.escape(cfg["TITLE"])).replace("__CATALOGUE__", payload)
     (OUT / "index.html").write_text(page, encoding="utf-8")
 
 
@@ -320,7 +262,8 @@ def main():
         shutil.rmtree(OUT)
     (OUT / "crx").mkdir(parents=True)
     (OUT / "icons").mkdir()
-    shutil.copy(ROOT / "site" / "style.css", OUT / "style.css")
+    # site/ tel quel (page, style, script) ; index.html est ensuite rempli par write_index
+    shutil.copytree(ROOT / "site", OUT, dirs_exist_ok=True)
     extensions = collect(cfg)
     write_update_xml(extensions)
     write_index(cfg, extensions)

@@ -79,6 +79,10 @@ GitHub suspend le cron d'un repo public sans activité depuis 60 jours : les aut
 
 `catalogue.env` : topic, nombre de versions gardées par extension, pré-releases, titre. Une variable d'environnement du même nom a priorité.
 
+## Modifier la page
+
+La page est dans `site/` : `index.html` (structure, textes, doc de configuration de Edge, modèles `<template>` des cartes), `catalogue.js` (affichage des cartes, script de stratégie) et `style.css`. `build.py` ne fait que collecter les données : il copie `site/` et remplace dans `index.html` les repères `__TITLE__` et `__CATALOGUE__` (données JSON lues par `catalogue.js`).
+
 ## Déployer
 
 Une seule fois, après le premier push : activer Pages en mode « GitHub Actions ».

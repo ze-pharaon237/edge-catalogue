@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- build.py remplace les repères en majuscules entre doubles soulignés (titre, données) ; tout le reste se modifie ici. -->
+  <title>__TITLE__</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>__TITLE__</h1>
+    <p class="lead">Cliquer sur « Installer » depuis cette page. Une ancienne version sera remise à jour automatiquement par Edge vers la dernière.</p>
+
+    <section class="grid" id="extensions">
+      <p class="empty">Aucune extension publiée pour le moment.</p>
+    </section>
+
+    <section class="setup">
+      <h2>Configuration de Edge</h2>
+      <p>Edge n'installe une extension hors du store que si une stratégie l'autorise. Toutes les commandes : <strong>PowerShell en administrateur</strong>.</p>
+
+      <h3>1. PC non géré : simuler une inscription MDM</h3>
+      <p>Sur un PC qui n'est pas géré par une organisation, Edge bloque la stratégie (<code>[BLOCKED]</code> dans <code>edge://policy</code>). Inutile sur un PC d'entreprise.</p>
+      <details class="accordion">
+        <summary>Installer ou annuler la fausse inscription MDM</summary>
+        <div class="accordion-body">
+          <p class="warn">Astuce <strong>non officielle</strong> : elle peut cesser de marcher après une mise à jour de Windows ou de Edge. Edge et Windows afficheront « Géré par votre organisation ».</p>
+
+          <h4>Sauvegarde</h4>
+          <div class="code"><button type="button" data-copy>Copier</button><pre>New-Item -ItemType Directory -Force C:\RegBackup | Out-Null
+reg export "HKLM\SOFTWARE\Microsoft\Enrollments" C:\RegBackup\Enrollments.reg /y
+reg export "HKLM\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts" C:\RegBackup\OMADM-Accounts.reg /y
+reg export "HKLM\SOFTWARE\Policies\Microsoft\Edge" C:\RegBackup\EdgePolicies.reg /y</pre></div>
+
+          <h4>Fausse inscription MDM</h4>
+          <div class="code"><button type="button" data-copy>Copier</button><pre>$g = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+$e = "HKLM:\SOFTWARE\Microsoft\Enrollments\$g"
+$a = "HKLM:\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\$g"
+
+New-Item -Path $e -Force | Out-Null
+New-ItemProperty -Path $e -Name EnrollmentState -PropertyType DWord -Value 1 -Force | Out-Null
+New-ItemProperty -Path $e -Name EnrollmentType  -PropertyType DWord -Value 0 -Force | Out-Null
+New-ItemProperty -Path $e -Name IsFederated     -PropertyType DWord -Value 0 -Force | Out-Null
+
+New-Item -Path $a -Force | Out-Null
+New-ItemProperty -Path $a -Name Flags        -PropertyType DWord  -Value 0x00d6fb7f -Force | Out-Null
+New-ItemProperty -Path $a -Name AcctUId      -PropertyType String -Value ("0x" + "0"*72) -Force | Out-Null
+New-ItemProperty -Path $a -Name RoamingCount -PropertyType DWord  -Value 0 -Force | Out-Null
+New-ItemProperty -Path $a -Name SslClientCertReference -PropertyType String -Value ("MY;User;" + "0"*40) -Force | Out-Null
+New-ItemProperty -Path $a -Name ProtoVer     -PropertyType String -Value "1.2" -Force | Out-Null</pre></div>
+          <p>Puis passer à l'étape 2.</p>
+
+          <h4>Rollback</h4>
+          <p>Retire la fausse inscription et la stratégie du catalogue :</p>
+          <div class="code"><button type="button" data-copy>Copier</button><pre>Remove-Item "HKLM:\SOFTWARE\Microsoft\Enrollments\FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" -Recurse -Force
+Remove-Item "HKLM:\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" -Recurse -Force
+Remove-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Edge" -Name ExtensionSettings -Force</pre></div>
+          <p>En cas de souci : <code>reg import C:\RegBackup\&lt;fichier&gt;.reg</code>, puis redémarrer Edge.</p>
+        </div>
+      </details>
+
+      <h3>2. Autoriser les extensions du catalogue</h3>
+      <p>À relancer quand une nouvelle extension apparaît dans le catalogue.</p>
+      <div class="code"><button type="button" data-copy>Copier</button><pre id="policy"></pre></div>
+
+      <h3>3. Vérifier</h3>
+      <p>Fermer Edge complètement, puis le rouvrir (ou redémarrer le PC) :</p>
+      <div class="code"><button type="button" data-copy>Copier</button><pre>Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process</pre></div>
+      <p>Dans <code>edge://policy</code>, <code>ExtensionSettings</code> ne doit plus être <code>[BLOCKED]</code>. Les boutons « Installer » de cette page marchent alors.</p>
+
+      <h3>Pour une nouvelle extension : dans son <code>manifest.json</code></h3>
+      <div class="code"><button type="button" data-copy>Copier</button><pre id="update-url"></pre></div>
+    </section>
+  </main>
+
+  <template id="card">
+    <article class="card">
+      <header>
+        <img class="icon" alt="">
+        <div>
+          <h2 data-field="name"></h2>
+          <p class="meta"><a data-field="repo"></a> · <code data-field="id"></code></p>
+        </div>
+      </header>
+      <p class="desc" data-field="description"></p>
+      <div class="actions">
+        <a class="install" data-field="install"></a>
+        <span class="date" data-field="date"></span>
+        <a class="notes" data-field="notes">notes de version</a>
+      </div>
+      <details data-field="older">
+        <summary></summary>
+        <ul></ul>
+      </details>
+    </article>
+  </template>
+
+  <template id="older-version">
+    <li><a data-field="version"></a><span data-field="date"></span><a class="notes" data-field="notes">notes</a></li>
+  </template>
+
+  <!-- Données du catalogue, écrites par build.py -->
+  <script id="catalogue" type="application/json">__CATALOGUE__</script>
+  <script src="catalogue.js"></script>
+</body>
+</html>
