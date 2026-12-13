@@ -41,7 +41,24 @@ Dans le repo de l'extension :
          CATALOGUE_TOKEN: ${{ secrets.CATALOGUE_TOKEN }}
    ```
 
-Publier = augmenter `version` dans `manifest.json` et pousser sur `main`. Le workflow partagé ([release-extension.yml](.github/workflows/release-extension.yml)) fait le build, signe le CRX ([tools/pack_crx.py](tools/pack_crx.py)), crée la release `vX.Y.Z` puis prévient le catalogue. Si la version du manifest n'est pas supérieure à la dernière release, il ne fait rien.
+5. Ajouter `.github/workflows/check.yml`, le contrôle de version des PR vers `main` ([check-version.yml](.github/workflows/check-version.yml), règles dans [tools/check_version.py](tools/check_version.py)) :
+   ```yaml
+   name: Contrôle
+   on:
+     pull_request:
+       branches: [main]
+       types: [opened, synchronize, reopened, labeled, unlabeled]
+   permissions:
+     contents: read
+   jobs:
+     version:
+       uses: <owner>/edge-catalogue/.github/workflows/check-version.yml@main
+       with:
+         version-file: manifest.json   # ou src/manifest.json, package.json
+   ```
+   Il bloque la PR si la version ne dépasse pas celle de `main` et la dernière release, sauf avec le label `sans-release` (version alors inchangée). Mode d'emploi côté extension : `VERSIONING.md`.
+
+Publier = augmenter `version` dans la PR, puis merger sur `main`. Le workflow partagé ([release-extension.yml](.github/workflows/release-extension.yml)) fait le build, signe le CRX ([tools/pack_crx.py](tools/pack_crx.py)), crée la release `vX.Y.Z` puis prévient le catalogue. Si la version du manifest n'est pas supérieure à la dernière release, il ne fait rien.
 
 Le catalogue lit l'ID, le nom, la description, la version et l'icône directement dans le CRX.
 

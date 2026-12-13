@@ -1,0 +1,51 @@
+# Workflow partagé, appelé sur les PR vers main par le repo de chaque extension.
+# Bloque le merge si la version n'est pas augmentée (ou si elle change malgré le label « sans-release »).
+# Règles : tools/check_version.py ; mode d'emploi côté extension : VERSIONING.md.
+name: Contrôle de version d'une extension
+
+on:
+  workflow_call:
+    inputs:
+      version-file:
+        description: Fichier qui porte la version (ex. manifest.json, src/manifest.json, package.json)
+        type: string
+        required: true
+
+env:
+  CATALOGUE_REPO: ze-pharaon237/edge-catalogue
+
+jobs:
+  check:
+    name: Vérifier la version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Récupérer les outils du catalogue
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.CATALOGUE_REPO }}
+          path: .edge-catalogue
+          sparse-checkout: tools
+
+      - name: Contrôler la version
+        env:
+          FILE: ${{ inputs.version-file }}
+          BASE_REF: ${{ github.base_ref }}
+          NO_RELEASE: ${{ contains(github.event.pull_request.labels.*.name, 'sans-release') }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$BASE_REF" ]; then
+            echo "::error::Ce contrôle ne tourne que sur une pull request."
+            exit 1
+          fi
+          # Le fichier de version tel qu'il est sur la branche cible (vide s'il n'y existe pas)
+          base="$RUNNER_TEMP/base-version.json"
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git show "FETCH_HEAD:$FILE" > "$base" 2>/dev/null || : > "$base"
+          # Plus haute version déjà publiée (tags vX.Y.Z), comparaison numérique
+          latest=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -n 's/^v//p' | sort -V | tail -1)
+          flag=""
+          [ "$NO_RELEASE" = "true" ] && flag="--no-release"
+          python3 .edge-catalogue/tools/check_version.py "$FILE" --base "$base" --latest "$latest" $flag
